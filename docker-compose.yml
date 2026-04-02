@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  app:
+    build: ./app
+    container_name: flask_app
+    ports:
+      - "5000:5000"
+    networks:
+      - monitoring
+
+  worker:
+    build: ./worker
+    container_name: background_worker
+    depends_on:
+      - app
+    networks:
+      - monitoring
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    driver: bridge
