@@ -1,39 +1,110 @@
 version: '3.8'
 
 services:
+  # ── Flask Application ─────────────────────────────────────────────────────
   app:
     build: ./app
     container_name: flask_app
     ports:
       - "5000:5000"
+    restart: unless-stopped
     networks:
       - monitoring
 
+  # ── Background Worker (Health Monitor) ────────────────────────────────────
   worker:
     build: ./worker
     container_name: background_worker
     depends_on:
       - app
+    restart: unless-stopped
     networks:
       - monitoring
 
+  # ── Prometheus (Metrics Collection) ───────────────────────────────────────
   prometheus:
     image: prom/prometheus
     container_name: prometheus
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
     ports:
       - "9090:9090"
+    restart: unless-stopped
     networks:
       - monitoring
 
+  # ── Grafana (Dashboards & Visualization) ──────────────────────────────────
   grafana:
     image: grafana/grafana
     container_name: grafana
     ports:
       - "3000:3000"
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana_data:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/self-healing-overview.json
+    depends_on:
+      - prometheus
+    restart: unless-stopped
     networks:
       - monitoring
+
+  # ── Data Collector (Prometheus → CSV Pipeline) ───────────────────────────
+  data_collector:
+    build: ./data_collector
+    container_name: data_collector
+    volumes:
+      - collector_data:/collector/data
+    environment:
+      - PROMETHEUS_URL=http://prometheus:9090
+      - SCRAPE_INTERVAL=15
+      - OUTPUT_FILE=data/healthy_baseline.csv
+    depends_on:
+      - prometheus
+      - app
+    restart: unless-stopped
+    networks:
+      - monitoring
+
+  # ── Anomaly Detector + Self-Healer ───────────────────────────────────────
+  anomaly_detector:
+    build:
+      context: .
+      dockerfile: anomaly_detector/Dockerfile.full
+    container_name: anomaly_detector
+    ports:
+      - "5001:5001"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./ml_model/saved_model:/models/saved_model
+      - healing_data:/detector/data
+    environment:
+      - PROMETHEUS_URL=http://prometheus:9090
+      - CHECK_INTERVAL=15
+      - MODEL_DIR=/models/saved_model
+      - DETECTOR_PORT=5001
+      - TARGET_CONTAINER=flask_app
+      - HEALING_COOLDOWN=60
+      - HEALTH_CHECK_URL=http://app:5000/health
+      - HEALING_LOG=data/healing_events.csv
+    depends_on:
+      - prometheus
+      - app
+    restart: unless-stopped
+    networks:
+      - monitoring
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  collector_data:
+  healing_data:
 
 networks:
   monitoring:

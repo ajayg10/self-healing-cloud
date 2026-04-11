@@ -1,12 +1,16 @@
 global:
   scrape_interval: 15s
-
+  evaluation_interval: 15s
 
 scrape_configs:
+  # Flask application metrics
   - job_name: 'flask-app'
     static_configs:
       - targets: ['app:5000']
-  - job_name: 'worker'
+    metrics_path: /metrics
+
+  # Anomaly detector metrics
+  - job_name: 'anomaly-detector'
     static_configs:
-      - targets: ['worker:5000']
-      
+      - targets: ['anomaly_detector:5001']
+    metrics_path: /metrics

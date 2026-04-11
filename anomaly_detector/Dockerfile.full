@@ -1,0 +1,19 @@
+FROM python:3.10-slim
+
+WORKDIR /detector
+
+# Install dependencies
+COPY anomaly_detector/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy ML model definition (needed for import)
+COPY ml_model/model.py /ml_model/model.py
+
+# Copy detector and healer code
+COPY anomaly_detector/detector.py .
+COPY anomaly_detector/healer.py .
+
+# Model weights are mounted at runtime via docker-compose volume
+# at /models/saved_model/
+
+CMD ["python", "detector.py"]

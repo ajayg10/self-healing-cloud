@@ -1,0 +1,14 @@
+# Grafana dashboard provider
+# Tells Grafana where to find pre-built dashboard JSON files
+apiVersion: 1
+
+providers:
+  - name: 'Self-Healing Cloud'
+    orgId: 1
+    folder: 'Self-Healing Cloud'
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false
