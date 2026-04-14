@@ -109,7 +109,22 @@ def load_and_preprocess(csv_path: str) -> pd.DataFrame:
     Handles missing values and filters invalid rows.
     """
     logging.info(f"Loading data from {csv_path}...")
-    df = pd.read_csv(csv_path, on_bad_lines='skip')
+    df = pd.read_csv(
+    csv_path,
+    header=None,
+    names=[
+        "timestamp",
+        "unix_timestamp",
+        "cpu_usage_percent",
+        "memory_usage_percent",
+        "memory_usage_bytes",
+        "request_count_total",
+        "request_rate",
+        "request_latency_avg",
+        "error_rate"
+    ],
+    on_bad_lines='skip'
+)
     logging.info(f"Raw data shape: {df.shape}")
 
     # Check which feature columns exist
@@ -156,7 +171,6 @@ def load_and_preprocess(csv_path: str) -> pd.DataFrame:
 def train_model(data: pd.DataFrame):
     """
     Trains the autoencoder and saves model + scaler + threshold.
-
     Pipeline:
         1. Normalize features (StandardScaler)
         2. Train autoencoder (minimize reconstruction error)
